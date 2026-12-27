@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ÇET</title>
+  <meta name="theme-color" content="#0b1628" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            cetGreen: '#10b981',
+            cetCyan: '#06b6d4',
+            cetBlue: '#2563eb',
+            lightBg: '#e9f2fc',
+            lightCard: '#f4f8fd',
+            darkBg: '#0b1628',
+            darkCard: '#132540',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .heat-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 6px;
+      transition: transform 0.12s ease;
+    }
+    .heat-cell:active { transform: scale(0.92); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-lightBg text-slate-800 dark:bg-darkBg dark:text-slate-100 min-h-screen pb-24">
+
+  <!-- ÜST BAR (logo.png h-32 + Tema Butonu) -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-lightBg/85 dark:bg-darkBg/85 border-b border-blue-200/60 dark:border-slate-700/60">
+    <div class="max-w-3xl mx-auto px-4 py-1.5 flex items-center justify-between gap-3">
+      <a href="#" onclick="switchTab('bugun'); return false;" class="flex items-center min-w-0">
+        <img
+          src="logo.png"
+          alt="ÇET"
+          class="h-32 w-auto max-w-full object-contain select-none"
+          onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='inline-flex';"
+        />
+        <span
+          id="logoFallback"
+          style="display:none"
+          class="h-12 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-blue-600 text-white font-bold items-center text-sm"
+        >
+          logo.png bekleniyor
+        </span>
+      </a>
+
+      <!-- Metinsiz İkon Tema Değiştirici -->
+      <button
+        id="themeToggle"
+        onclick="toggleTheme()"
+        aria-label="Tema Değiştir"
+        class="w-11 h-11 shrink-0 rounded-2xl bg-lightCard dark:bg-darkCard border border-blue-200/70 dark:border-slate-700 flex items-center justify-center shadow-sm hover:scale-105 active:scale-95 transition"
+      >
+        <svg id="sunIcon" class="w-5 h-5 text-amber-300 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <svg id="moonIcon" class="w-5 h-5 text-blue-700 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- BUGÜN SEKMESİ -->
+    <section id="tab-bugun" class="space-y-5">
+      <!-- Tarih Seçici -->
+      <div class="bg-lightCard dark:bg-darkCard rounded-2xl p-3 border border-blue-200/60 dark:border-slate-700/70 flex items-center justify-between gap-2 shadow-sm">
+        <button onclick="shiftDate(-1)" class="w-10 h-10 rounded-xl bg-lightBg dark:bg-darkBg flex items-center justify-center font-bold hover:opacity-80">‹</button>
+        <div class="flex items-center gap-2">
+          <input
+            type="date"
+            id="datePicker"
+            onchange="onDateChange()"
+            class="bg-transparent font-semibold text-sm sm:text-base outline-none cursor-pointer dark:text-slate-100"
+          />
+          <button onclick="goToday()" class="text-xs px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-500 to-blue-600 text-white font-medium">Bugün</button>
+        </div>
+        <button onclick="shiftDate(1)" class="w-10 h-10 rounded-xl bg-lightBg dark:bg-darkBg flex items-center justify-center font-bold hover:opacity-80">›</button>
+      </div>
+
+      <!-- Günlük Özet + Seri Çarpanı + Günün Kartı -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="bg-lightCard dark:bg-darkCard rounded-2xl p-4 border border-blue-200/60 dark:border-slate-700/70 shadow-sm">
+          <div class="text-xs text-slate-500 dark:text-slate-400">Günlük Ortalama</div>
+          <div id="dailyScoreText" class="text-2xl font-extrabold mt-1 text-emerald-500">%0</div>
+        </div>
+        <div class="bg-lightCard dark:bg-darkCard rounded-2xl p-4 border border-blue-200/60 dark:border-slate-700/70 shadow-sm">
+          <div class="text-xs text-slate-500 dark:text-slate-400">Seri Çarpanı</div>
+          <div id="streakText" class="text-2xl font-extrabold mt-1 text-blue-500">0 gün · x1.0</div>
+        </div>
+        <button onclick="openCardModal()" class="bg-gradient-to-r from-emerald-500 via-cyan-500 to-blue-600 text-white rounded-2xl p-4 font-bold shadow-md hover:opacity-95 active:scale-[0.99] transition text-left flex flex-col justify-between">
+          <span class="text-xs opacity-90">Paylaşılabilir 9:16</span>
+          <span class="text-base mt-1">Günün Kartını Oluştur →</span>
+        </button>
+      </div>
+
+      <!-- Isı Duvarı (Aylık) -->
+      <div class="bg-lightCard dark:bg-darkCard rounded-2xl p-4 border border-blue-200/60 dark:border-slate-700/70 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-sm">Aylık Disiplin Isı Duvarı</h2>
+          <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span class="inline-block w-3 h-3 rounded bg-rose-500"></span>Altında
+            <span class="inline-block w-3 h-3 rounded bg-slate-100 border border-slate-300"></span>Hedefte
+            <span class="inline-block w-3 h-3 rounded bg-emerald-500"></span>Üstünde
+          </div>
+        </div>
+        <div id="heatGrid" class="grid grid-cols-7 gap-1.5"></div>
+      </div>
+
+      <!-- Hedefler -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-base">Hedeflerim</h2>
+          <button onclick="openAddGoalModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-blue-600 text-white text-sm font-semibold shadow-sm">+ Hedef Ekle</button>
+        </div>
+        <div id="goalsList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ÇEMBERLER SEKMESİ -->
+    <section id="tab-cemberler" class="hidden space-y-4">
+      <div class="bg-lightCard dark:bg-darkCard rounded-2xl p-4 border border-blue-200/60 dark:border-slate-700/70 shadow-sm">
+        <h2 class="font-bold text-base">Çemberler (Ortak Ritim)</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Varsayılan olarak net sayı yerine günlük renk ve seri zinciri görünür.</p>
+        <div class="mt-3 flex gap-2">
+          <input id="joinCodeInput" type="text" placeholder="Davet kodu (ör. CET-100)" class="flex-1 px-3 py-2 rounded-xl bg-lightBg dark:bg-darkBg border border-blue-200/60 dark:border-slate-700 text-sm outline-none" />
+          <button onclick="joinCircle()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold">Katıl</button>
+        </div>
+      </div>
+
+      <div id="circlesList" class="space-y-3"></div>
+    </section>
+
+    <!-- AKIŞ SEKMESİ -->
+    <section id="tab-akis" class="hidden space-y-4">
+      <div class="bg-lightCard dark:bg-darkCard rounded-2xl p-4 border border-blue-200/60 dark:border-slate-700/70 shadow-sm space-y-3">
+        <h2 class="font-bold text-base">Bitmiş İş Akışı</h2>
+        <div class="flex gap-2">
+          <input id="postInput" type="text" placeholder="Bugün neyi tamamladın? (ör. 120 soru bitti!)" class="flex-1 px-3 py-2 rounded-xl bg-lightBg dark:bg-darkBg border border-blue-200/60 dark:border-slate-700 text-sm outline-none" />
+          <button onclick="addPost()" class="px-4 py-2 rounded-xl bg-emerald-500 text-white text-sm font-semibold">Paylaş</button>
+        </div>
+      </div>
+      <div id="feedList" class="space-y-3"></div>
+    </section>
+
+    <!-- KEŞFET & PLUS SEKMESİ -->
+    <section id="tab-kesfet" class="hidden space-y-4">
+      <div class="bg-lightCard dark:bg-darkCard rounded-2xl p-4 border border-blue-200/60 dark:border-slate-700/70 shadow-sm space-y-3">
+        <h2 class="font-bold text-base">Hazır Meydan Okuma Paketleri</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button onclick="applyTemplate('sinav')" class="text-left p-3.5 rounded-xl bg-lightBg dark:bg-darkBg border border-blue-200/60 dark:border-slate-700 hover:border-emerald-400 transition">
+            <div class="font-bold text-sm">30 Gün Soru Kampı</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Soru Çözümü (250) + Ders (4 saat)</div>
+          </button>
+          <button onclick="applyTemplate('spor')" class="text-left p-3.5 rounded-xl bg-lightBg dark:bg-darkBg border border-blue-200/60 dark:border-slate-700 hover:border-blue-400 transition">
+            <div class="font-bold text-sm">100 Gün Sabah & Spor</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Antrenman (60 dk) + Su (2.5 L)</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-gradient-to-br from-emerald-500/15 via-cyan-500/10 to-blue-600/15 rounded-2xl p-4 border border-cyan-500/30 space-y-2">
+        <div class="font-extrabold text-base">ÇET Plus & Koç Paketleri</div>
+        <p class="text-xs text-slate-600 dark:text-slate-300">Sınırsız özel tema, gelişmiş yıllık ısı haritası, koç/ekip çemberleri ve CSV/PDF dışa aktarım.</p>
+        <div class="pt-2 flex flex-wrap gap-2">
+          <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl bg-lightCard dark:bg-darkCard border border-blue-200/60 dark:border-slate-700 text-xs font-semibold">CSV Dışa Aktar</button>
+          <button onclick="exportJSON()" class="px-3.5 py-2 rounded-xl bg-lightCard dark:bg-darkCard border border-blue-200/60 dark:border-slate-700 text-xs font-semibold">JSON Yedek Al</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ALT SEKME ÇUBUĞU -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 backdrop-blur-md bg-lightCard/90 dark:bg-darkCard/90 border-t border-blue-200/60 dark:border-slate-700/60">
+    <div class="max-w-3xl mx-auto px-2 py-2 grid grid-cols-4 gap-1 text-xs font-semibold">
+      <button onclick="switchTab('bugun')" id="nav-bugun" class="py-2 rounded-xl text-blue-600 dark:text-cyan-400 bg-blue-500/10">Bugün</button>
+      <button onclick="switchTab('cemberler')" id="nav-cemberler" class="py-2 rounded-xl text-slate-500 dark:text-slate-400">Çemberler</button>
+      <button onclick="switchTab('akis')" id="nav-akis" class="py-2 rounded-xl text-slate-500 dark:text-slate-400">Akış</button>
+      <button onclick="switchTab('kesfet')" id="nav-kesfet" class="py-2 rounded-xl text-slate-500 dark:text-slate-400">Keşfet</button>
+    </div>
+  </nav>
+
+  <!-- HEDEF EKLE MODAL -->
+  <div id="addGoalModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-lightCard dark:bg-darkCard rounded-2xl p-5 w-full max-w-sm border border-blue-200/60 dark:border-slate-700 space-y-3">
+      <h3 class="font-bold text-base">Yeni Hedef</h3>
+      <input id="goalNameInput" type="text" placeholder="Kategori adı (ör. Soru Çözümü)" class="w-full px-3 py-2 rounded-xl bg-lightBg dark:bg-darkBg border border-blue-200/60 dark:border-slate-700 text-sm outline-none" />
+      <div class="grid grid-cols-2 gap-2">
+        <input id="goalTargetInput" type="number" min="1" placeholder="Hedef (ör. 100)" class="px-3 py-2 rounded-xl bg-lightBg dark:bg-darkBg border border-blue-200/60 dark:border-slate-700 text-sm outline-none" />
+        <input id="goalUnitInput" type="text" placeholder="Birim (adet/saat)" class="px-3 py-2 rounded-xl bg-lightBg dark:bg-darkBg border border-blue-200/60 dark:border-slate-700 text-sm outline-none" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAddGoalModal()" class="px-4 py-2 rounded-xl text-sm">Vazgeç</button>
+        <button onclick="saveGoal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-blue-600 text-white text-sm font-semibold">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GÜNÜN KARTI (9:16) MODAL (logo.png h-32) -->
+  <div id="cardModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs space-y-3">
+      <div class="aspect-[9/16] rounded-3xl p-6 bg-gradient-to-br from-[#0b1628] via-[#132540] to-[#0f3443] text-white border border-cyan-400/30 flex flex-col justify-between shadow-2xl">
+        <div class="flex items-center justify-between gap-2">
+          <img src="logo.png" alt="ÇET" class="h-32 w-auto max-w-[72%] object-contain" />
+          <span id="cardDateLabel" class="text-xs text-cyan-200 font-medium shrink-0"></span>
+        </div>
+        <div class="space-y-3">
+          <div class="text-xs uppercase tracking-widest text-cyan-300">Günün Disiplin Kartı</div>
+          <div id="cardScoreBig" class="text-5xl font-black text-emerald-400">%0</div>
+          <div id="cardGoalsSummary" class="space-y-1.5 text-sm"></div>
+        </div>
+        <div class="text-[11px] text-slate-300 flex items-center justify-between border-t border-white/10 pt-3">
+          <span>ÇET Ritim Sistemi</span>
+          <span id="cardStreakBadge" class="font-bold text-cyan-300">x1.0</span>
+        </div>
+      </div>
+      <button onclick="closeCardModal()" class="w-full py-2.5 rounded-xl bg-white/15 text-white text-sm font-semibold hover:bg-white/25">Kapat</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'cet_app_v3_state';
+    const todayStr = () => new Date().toISOString().split('T')[0];
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {
+      theme: 'dark',
+      selectedDate: todayStr(),
+      goals: [
+        { id: 'g1', name: 'Soru Çözümü', target: 100, unit: 'adet' },
+        { id: 'g2', name: 'Ders Çalışma', target: 4, unit: 'saat' }
+      ],
+      logs: {
+        [todayStr()]: { g1: 110, g2: 4 }
+      },
+      circles: [
+        { id: 'c1', name: 'Sabah Disiplin Çemberi', code: 'CET-100', members: ['Sen (Yeşil · 3g)', 'Deniz (Beyaz · 5g)', 'Mert (Yeşil · 8g)'] }
+      ],
+      posts: [
+        { id: 'p1', author: 'Deniz', text: 'Bugünkü 4 saatlik odak bloğu tamamlandı.', likes: 6, time: '14:10' },
+        { id: 'p2', author: 'Mert', text: 'Satranç taktik serisinde 5. gün yeşil!', likes: 9, time: '12:45' }
+      ]
+    };
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function applyTheme() {
+      const html = document.documentElement;
+      if (state.theme === 'dark') html.classList.add('dark');
+      else html.classList.remove('dark');
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      save();
+    }
+
+    function switchTab(name) {
+      ['bugun', 'cemberler', 'akis', 'kesfet'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+        const btn = document.getElementById('nav-' + t);
+        if (t === name) {
+          btn.className = 'py-2 rounded-xl text-blue-600 dark:text-cyan-400 bg-blue-500/10';
+        } else {
+          btn.className = 'py-2 rounded-xl text-slate-500 dark:text-slate-400';
+        }
+      });
+    }
+
+    function onDateChange() {
+      state.selectedDate = document.getElementById('datePicker').value || todayStr();
+      save();
+      renderAll();
+    }
+
+    function shiftDate(delta) {
+      const d = new Date(state.selectedDate + 'T12:00:00');
+      d.setDate(d.getDate() + delta);
+      state.selectedDate = d.toISOString().split('T')[0];
+      save();
+      renderAll();
+    }
+
+    function goToday() {
+      state.selectedDate = todayStr();
+      save();
+      renderAll();
+    }
+
+    function getStatusColor(val, target) {
+      if (val > target) return 'green';
+      if (val === target) return 'white';
+      return 'red';
+    }
+
+    function getDayPercent(dateKey) {
+      if (!state.goals.length) return 0;
+      const dayLog = state.logs[dateKey] || {};
+      let sum = 0;
+      state.goals.forEach(g => {
+        const v = Number(dayLog[g.id] || 0);
+        sum += Math.min(200, (v / Math.max(1, g.target)) * 100);
+      });
+      return Math.round(sum / state.goals.length);
+    }
+
+    function getStreak() {
+      let count = 0;
+      const d = new Date(todayStr() + 'T12:00:00');
+      while (count < 365) {
+        const key = d.toISOString().split('T')[0];
+        if (getDayPercent(key) >= 100) {
+          count++;
+          d.setDate(d.getDate() - 1);
+        } else break;
+      }
+      const mult = (1 + Math.min(count, 10) * 0.1).toFixed(1);
+      return { count, mult };
+    }
+
+    function updateGoalValue(goalId, delta) {
+      const key = state.selectedDate;
+      if (!state.logs[key]) state.logs[key] = {};
+      const cur = Number(state.logs[key][goalId] || 0);
+      state.logs[key][goalId] = Math.max(0, cur + delta);
+      save();
+      renderAll();
+    }
+
+    function setGoalValue(goalId, raw) {
+      const key = state.selectedDate;
+      if (!state.logs[key]) state.logs[key] = {};
+      state.logs[key][goalId] = Math.max(0, Number(raw || 0));
+      save();
+      renderAll();
+    }
+
+    function deleteGoal(goalId) {
+      state.goals = state.goals.filter(g => g.id !== goalId);
+      save();
+      renderAll();
+    }
+
+    function openAddGoalModal() {
+      document.getElementById('addGoalModal').classList.remove('hidden');
+    }
+
+    function closeAddGoalModal() {
+      document.getElementById('addGoalModal').classList.add('hidden');
+    }
+
+    function saveGoal() {
+      const name = document.getElementById('goalNameInput').value.trim();
+      const target = Number(document.getElementById('goalTargetInput').value);
+      const unit = document.getElementById('goalUnitInput').value.trim() || 'adet';
+      if (!name || !target) return;
+      state.goals.push({ id: 'g_' + Date.now(), name, target, unit });
+      document.getElementById('goalNameInput').value = '';
+      document.getElementById('goalTargetInput').value = '';
+      document.getElementById('goalUnitInput').value = '';
+      closeAddGoalModal();
+      save();
+      renderAll();
+    }
+
+    function renderHeatMap() {
+      const grid = document.getElementById('heatGrid');
+      grid.innerHTML = '';
+      const base = new Date(state.selectedDate + 'T12:00:00');
+      const year = base.getFullYear();
+      const month = base.getMonth();
+      const days = new Date(year, month + 1, 0).getDate();
+      for (let i = 1; i <= days; i++) {
+        const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+        const pct = getDayPercent(key);
+        const hasLog = !!state.logs[key];
+        let cls = 'bg-blue-100/70 dark:bg-slate-800/80 text-slate-400';
+        if (hasLog || pct > 0) {
+          if (pct > 100) cls = 'bg-emerald-500 text-white';
+          else if (pct === 100) cls = 'bg-white text-slate-900 border border-slate-300';
+          else cls = 'bg-rose-500 text-white';
+        }
+        const activeRing = key === state.selectedDate ? 'ring-2 ring-cyan-400' : '';
+        const btn = document.createElement('button');
+        btn.className = `heat-cell text-[10px] font-bold flex items-center justify-center ${cls} ${activeRing}`;
+        btn.textContent = i;
+        btn.onclick = () => {
+          state.selectedDate = key;
+          save();
+          renderAll();
+        };
+        grid.appendChild(btn);
+      }
+    }
+
+    function renderGoals() {
+      const list = document.getElementById('goalsList');
+      list.innerHTML = '';
+      const dayLog = state.logs[state.selectedDate] || {};
+      state.goals.forEach(g => {
+        const val = Number(dayLog[g.id] || 0);
+        const st = getStatusColor(val, g.target);
+        const badgeCls =
+          st === 'green' ? 'bg-emerald-500 text-white' :
+          st === 'white' ? 'bg-white text-slate-900 border border-slate-300' :
+          'bg-rose-500 text-white';
+        const step = g.target >= 50 ? 10 : 1;
+
+        const el = document.createElement('div');
+        el.className = 'bg-lightCard dark:bg-darkCard rounded-2xl p-4 border border-blue-200/60 dark:border-slate-700/70 shadow-sm space-y-3';
+        el.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-bold text-sm sm:text-base">${g.name}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Hedef: ${g.target} ${g.unit}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeCls}">${val} / ${g.target}</span>
+              <button onclick="deleteGoal('${g.id}')" class="text-xs text-rose-500 hover:underline">Sil</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="updateGoalValue('${g.id}', -${step})" class="px-3 py-1.5 rounded-xl bg-lightBg dark:bg-darkBg font-bold text-sm">-${step}</button>
+            <input type="number" min="0" value="${val}" onchange="setGoalValue('${g.id}', this.value)" class="flex-1 text-center py-1.5 rounded-xl bg-lightBg dark:bg-darkBg border border-blue-200/60 dark:border-slate-700 text-sm font-semibold outline-none" />
+            <button onclick="updateGoalValue('${g.id}', ${step})" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-blue-600 text-white font-bold text-sm">+${step}</button>
+          </div>
+        `;
+        list.appendChild(el);
+      });
+    }
+
+    function renderCircles() {
+      const list = document.getElementById('circlesList');
+      list.innerHTML = '';
+      state.circles.forEach(c => {
+        const el = document.createElement('div');
+        el.className = 'bg-lightCard dark:bg-darkCard rounded-2xl p-4 border border-blue-200/60 dark:border-slate-700/70 shadow-sm space-y-2';
+        el.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="font-bold text-sm">${c.name}</div>
+            <span class="text-[11px] px-2 py-0.5 rounded-lg bg-blue-500/15 text-blue-600 dark:text-cyan-300 font-semibold">${c.code}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${c.members.map(m => `<span class="text-xs px-2.5 py-1 rounded-full bg-lightBg dark:bg-darkBg border border-blue-200/50 dark:border-slate-700">${m}</span>`).join('')}
+          </div>
+        `;
+        list.appendChild(el);
+      });
+    }
+
+    function joinCircle() {
+      const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+      if (!code) return;
+      state.circles.push({
+        id: 'c_' + Date.now(),
+        name: 'Yeni Çember (' + code + ')',
+        code,
+        members: ['Sen (Aktif)', 'Üye 2 (Yeşil · 2g)']
+      });
+      document.getElementById('joinCodeInput').value = '';
+      save();
+      renderCircles();
+    }
+
+    function renderFeed() {
+      const list = document.getElementById('feedList');
+      list.innerHTML = '';
+      state.posts.forEach(p => {
+        const el = document.createElement('div');
+        el.className = 'bg-lightCard dark:bg-darkCard rounded-2xl p-4 border border-blue-200/60 dark:border-slate-700/70 shadow-sm flex items-start justify-between gap-3';
+        el.innerHTML = `
+          <div>
+            <div class="text-xs font-bold text-blue-600 dark:text-cyan-400">${p.author} <span class="text-slate-400 font-normal">· ${p.time}</span></div>
+            <div class="text-sm mt-1">${p.text}</div>
+          </div>
+          <button onclick="likePost('${p.id}')" class="px-2.5 py-1 rounded-xl bg-lightBg dark:bg-darkBg text-xs font-bold hover:scale-105 transition">🔥 ${p.likes}</button>
+        `;
+        list.appendChild(el);
+      });
+    }
+
+    function addPost() {
+      const text = document.getElementById('postInput').value.trim();
+      if (!text) return;
+      const now = new Date();
+      const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      state.posts.unshift({ id: 'p_' + Date.now(), author: 'Sen', text, likes: 1, time });
+      document.getElementById('postInput').value = '';
+      save();
+      renderFeed();
+    }
+
+    function likePost(id) {
+      const p = state.posts.find(x => x.id === id);
+      if (p) { p.likes++; save(); renderFeed(); }
+    }
+
+    function applyTemplate(type) {
+      if (type === 'sinav') {
+        state.goals = [
+          { id: 't1', name: 'Soru Çözümü', target: 250, unit: 'adet' },
+          { id: 't2', name: 'Ders Çalışma', target: 4, unit: 'saat' }
+        ];
+      } else {
+        state.goals = [
+          { id: 's1', name: 'Antrenman', target: 60, unit: 'dk' },
+          { id: 's2', name: 'Su Tüketimi', target: 2.5, unit: 'L' }
+        ];
+      }
+      save();
+      renderAll();
+      switchTab('bugun');
+    }
+
+    function openCardModal() {
+      const pct = getDayPercent(state.selectedDate);
+      const { mult } = getStreak();
+      document.getElementById('cardDateLabel').textContent = state.selectedDate;
+      document.getElementById('cardScoreBig').textContent = '%' + pct;
+      document.getElementById('cardStreakBadge').textContent = 'x' + mult;
+      const dayLog = state.logs[state.selectedDate] || {};
+      document.getElementById('cardGoalsSummary').innerHTML = state.goals.map(g => {
+        const v = Number(dayLog[g.id] || 0);
+        return `<div class="flex justify-between"><span>${g.name}</span><span class="font-bold">${v}/${g.target} ${g.unit}</span></div>`;
+      }).join('');
+      document.getElementById('cardModal').classList.remove('hidden');
+    }
+
+    function closeCardModal() {
+      document.getElementById('cardModal').classList.add('hidden');
+    }
+
+    function exportCSV() {
+      let csv = 'Tarih,Hedef,Deger,Birim\n';
+      Object.entries(state.logs).forEach(([date, entries]) => {
+        state.goals.forEach(g => {
+          csv += `${date},"${g.name}",${entries[g.id] || 0},"${g.unit}"\n`;
+        });
+      });
+      downloadFile('cet-veriler.csv', csv, 'text/csv;charset=utf-8;');
+    }
+
+    function exportJSON() {
+      downloadFile('cet-yedek.json', JSON.stringify(state, null, 2), 'application/json');
+    }
+
+    function downloadFile(name, content, type) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([content], { type }));
+      a.download = name;
+      a.click();
+    }
+
+    function renderAll() {
+      document.getElementById('datePicker').value = state.selectedDate;
+      const pct = getDayPercent(state.selectedDate);
+      const scoreEl = document.getElementById('dailyScoreText');
+      scoreEl.textContent = '%' + pct;
+      scoreEl.className = 'text-2xl font-extrabold mt-1 ' + (pct > 100 ? 'text-emerald-500' : pct === 100 ? 'text-slate-900 dark:text-white' : 'text-rose-500');
+      const { count, mult } = getStreak();
+      document.getElementById('streakText').textContent = `${count} gün · x${mult}`;
+      renderHeatMap();
+      renderGoals();
+      renderCircles();
+      renderFeed();
+    }
+
+    applyTheme();
+    renderAll();
+  </script>
+</body>
+</html>
